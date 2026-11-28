@@ -535,7 +535,7 @@ index 45179c4..811636f 100644
 +	sm->cw_rf_start_ms = now_ms;
 +	outputs(sm);
 +	const channel_t *ch = &sm->view.ch;
-+	if (!key_tx(ch->tx_hz, (radio_bw_t)ch->bw, sm->view.power, &none) ||
++	if (!key_tx(sm, ch->tx_hz, (radio_bw_t)ch->bw, sm->view.power, &none) ||
 +	    !board.radio->tx_tone(sm->view.cw.pitch_hz) ||
 +	    !board.radio->tx_tone_key(false)) {
 +		cw_rf_stop(sm, now_ms);
