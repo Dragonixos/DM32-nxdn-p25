@@ -126,35 +126,18 @@ diff --git a/core/ui/ui_aprs.c b/core/ui/ui_aprs.c
 +{ (void)a; (void)b; (void)c; (void)d; return UINT32_MAX; }
  WEAK uint8_t ui_svc_aprs_station_count(void) { return 0; }
  WEAK bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out) { (void)i; (void)out; return false; }
-@@ -40,4 +43,4 @@
- 
--enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_COUNT };
-+enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_FRAME, AP_COUNT };
- 
- // The rows this build shows, in order: the packet rows (SSID too) only with the AX.25 backend (CONFIG_APRS_AFSK),
-@@ -56,3 +59,6 @@
- 	AP_HEARD, AP_SSID,	// set once: last, so the rows above keep their digits
- #endif
+@@ -285,4 +288,10 @@
+ 	case AP_HEARD:
 +#if CONFIG_APRS_RX
-+	AP_FRAME,
++		if (hold) {
++			ui_push(SCR_APRS_FRAME, 0);
++			return;
++		}
 +#endif
- };
-@@ -164,4 +170,5 @@
- 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
--		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard") };
-+		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
-+		TRN(APRS_DIAG_LAST_FRAME, "Last AX.25 frame") };
- 	aprs_view_t v;
- 	aprs_cfg_t c;
-@@ -295,4 +302,7 @@
- 			ui_push(SCR_APRS_HEARD, 0);
- 		}
- 		return;
-+#if CONFIG_APRS_RX
-+	case AP_FRAME: ui_push(SCR_APRS_FRAME, 0); return;
-+#endif
- 	default: return;
-@@ -310,3 +320,84 @@
+ 		if (!CONFIG_APRS_RX) {
+ 			ui_toast(TR(APRS_WHY_CANT_RECEIVE, "This radio can't receive APRS"));
+ 		} else {
+@@ -310,3 +319,84 @@
 +// Full bytes are copied once; a new packet never changes the rows being inspected.
 +#if CONFIG_APRS_RX
 +static uint8_t frame_bytes[AX25_FRAME_MAX];
@@ -374,31 +357,19 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
  // ======================= Tools =======================
  
  // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
-@@ -7037,3 +7161,3 @@
--       T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW, T_COUNT };
-+       T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW, T_NEARBY, T_COUNT };
- 
- // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
-@@ -7065,3 +7189,5 @@
-+	if (i == T_NEARBY)
-+		return CONFIG_GPS && CONFIG_APRS_RX;
- 	if (i == T_TONE_SCAN)
- 		return CONFIG_TONE_SCAN && board.radio != NULL && board.radio->rx_tone_test != NULL;
- #if CONFIG_ZONE_SHARE
-@@ -7135,3 +7261,6 @@
- 		[T_CW] = TRN(MORSE_TOOL_TITLE, "Morse"),
- #endif
-+#if CONFIG_GPS && CONFIG_APRS_RX
-+		[T_NEARBY] = TRN(NEARBY_TITLE, "Nearby repeaters"),
-+#endif
- 	};
-@@ -7290,3 +7419,6 @@
+@@ -7290,3 +7414,11 @@
  	case T_CW: ui_push(SCR_MORSE, 0); break;
  #endif
+-	case T_POSITION: ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION); break;
++	case T_POSITION:
 +#if CONFIG_GPS && CONFIG_APRS_RX
-+	case T_NEARBY: ui_push(SCR_NEARBY_REPEATERS, 0); break;
++		if (hold) {
++			ui_push(SCR_NEARBY_REPEATERS, 0);
++			break;
++		}
 +#endif
- 	case T_POSITION: ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION); break;
++		ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION);
++		break;
 @@ -7667,2 +7799,8 @@
  	[SCR_APRS_STATION] = &ui_aprs_station_screen,
 +#if CONFIG_APRS_RX
