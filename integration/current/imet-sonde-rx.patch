@@ -52,7 +52,7 @@ diff --git a/core/aprs/aprs_ax25.c b/core/aprs/aprs_ax25.c
  }
  
  // The receive path: on while receiving FM with the setting on (radio task, outside the lock)
-@@ -970,3 +986,8 @@
+@@ -970,3 +986,9 @@
  	bool own = rx_by_board();
 -	bool want = r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_rx_freq() && (own || rx_by_stream());
 +	bool sonde = r->sonde_rx && r->fm_rx && r->rx_hz >= 400150000u && r->rx_hz <= 406000000u &&
