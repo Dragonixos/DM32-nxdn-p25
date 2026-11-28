@@ -42,10 +42,10 @@ int main(void) {
     session_tests();
     struct mc_scan ls={0};
     struct mc_cfg lc={.lo=146000000,.hi=146025000,.step=10,.settle=25,.dwell=75,.verify=300,.threshold=-75,.filter=MC_BOTH,
-        .list_count=3,.list={146025000,146000000,146012500}};
+        .list_count=4,.list={146025000,146000000,146012500,146006250}};
     assert(mc_start(&ls,&lc,0,band,NULL)==MC_TUNE && ls.hz==146025000);
     assert(mc_advance(&ls,100,band,NULL)==MC_TUNE && ls.hz==146000000);
-    assert(mc_advance(&ls,200,band,NULL)==MC_TUNE && ls.hz==146012500);
+    assert(mc_advance(&ls,200,band,NULL)==MC_TUNE && ls.hz==146006250);
     assert(mc_advance(&ls,300,band,NULL)==MC_TUNE && ls.hz==146025000);
     lc.list_count=MC_LIST_MAX+1u;
     assert(mc_start(&ls,&lc,400,band,NULL)==MC_STOP);
