@@ -130,8 +130,71 @@ diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -7180,3 +7180,32 @@
+@@ -7180,69 +7180,152 @@
 -static uint16_t nearby_count(void) { return 3u + nearby_n; }
+-static const char *nearby_body(void)
+-{
+-	return !nearby_fix ? TR(NEARBY_NO_FIX, "Waiting for GPS fix") :
+-		!nearby_n ? TR(NEARBY_NO_MATCH, "No located channels in range") :
+-		TR(NEARBY_RESULT_HINT, "Nearest first; OK to select");
+-}
+-static void nearby_item(uint16_t i, ui_item_t *it)
+-{
+-	sbuf_t b;
+-	sb_init(&b, it->value, sizeof it->value);
+-	switch (i) {
+-	case 0:
+-		str_copy(it->label, sizeof it->label, TR(NEARBY_SCOPE, "Search scope"));
+-		sb_str(&b, nearby_all ? TR(NEARBY_ALL, "All zones") : TR(NEARBY_ZONE, "Current zone"));
+-		break;
+-	case 1:
+-		str_copy(it->label, sizeof it->label, TR(NEARBY_RADIUS, "Radius"));
+-		sb_u32(&b, nearby_km[nearby_range], 1);
+-		sb_str(&b, " km");
+-		break;
+-	case 2:
+-		str_copy(it->label, sizeof it->label, TR(NEARBY_REFRESH, "Refresh"));
+-		break;
+-	default: {
+-		const nearby_result_t *r = &nearby_results[i - 3u];
+-		if (!codeplug_channel_name(r->number, it->label))
+-			str_copy(it->label, sizeof it->label, "?");
+-		sb_u32(&b, r->meters / 1000u, 1);
+-		sb_chr(&b, '.');
+-		sb_u32(&b, (r->meters % 1000u) / 100u, 1);
+-		sb_str(&b, " km");
+-		break;
+-	}
+-	}
+-}
+-static void nearby_select(uint16_t i, bool hold)
+-{
+-	(void)hold;
+-	if (i == 0) nearby_all = !nearby_all;
+-	else if (i == 1) nearby_range = (uint8_t)((nearby_range + 1u) % (sizeof nearby_km / sizeof *nearby_km));
+-	else if (i >= 3u) {
+-		const radio_view_t *v = ui_view();
+-		if (v->state == RS_TX || v->hotspot || v->scan)
+-			return;
+-		const nearby_result_t *r = &nearby_results[i - 3u];
+-		static zone_t z;
+-		if (!codeplug_zone(r->zone, &z) || r->pos >= z.count || z.channels[r->pos] != r->number) {
+-			nearby_refresh(); ui_dirty(); return;
+-		}
+-		if (v->vfo) radio_req_vfo(false);
+-		if (v->zone_index != r->zone) radio_req_zone(r->zone);
+-		radio_req_zone_pos(r->pos);
+-		ui_go_home();
+-		return;
+-	}
+-	nearby_refresh();
+-	ui_dirty();
+-}
+-static const ui_scr_def_t nearby_screen = {
+-	.name = "nearby-repeaters", .flags = SF_LIST | SF_FIELD, .prefix = TRN(NEARBY_TITLE, "Nearby repeaters"),
+-	.hint = TRN(HINT_BACK, "Back"), .body = nearby_body, .count = nearby_count,
+-	.item = nearby_item, .select = nearby_select, .enter = nearby_refresh,
+-};
 +#if CONFIG_MONITOR_SCAN
 +#define NEARBY_ROWS 4u
 +static void nearby_scan(void)
@@ -162,14 +225,29 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 +#define NEARBY_ROWS 3u
 +#endif
 +static uint16_t nearby_count(void) { return NEARBY_ROWS + nearby_n; }
- static const char *nearby_body(void)
- {
-@@ -7225,5 +7254,11 @@
- 	case 2:
- 		str_copy(it->label, sizeof it->label, TR(NEARBY_REFRESH, "Refresh"));
- 		break;
--	default: {
--		const nearby_result_t *r = &nearby_results[i - 3u];
++static const char *nearby_body(void)
++{
++	return !nearby_fix ? TR(NEARBY_NO_FIX, "Waiting for GPS fix") :
++		!nearby_n ? TR(NEARBY_NO_MATCH, "No located channels in range") :
++		TR(NEARBY_RESULT_HINT, "Nearest first; OK to select");
++}
++static void nearby_item(uint16_t i, ui_item_t *it)
++{
++	sbuf_t b;
++	sb_init(&b, it->value, sizeof it->value);
++	switch (i) {
++	case 0:
++		str_copy(it->label, sizeof it->label, TR(NEARBY_SCOPE, "Search scope"));
++		sb_str(&b, nearby_all ? TR(NEARBY_ALL, "All zones") : TR(NEARBY_ZONE, "Current zone"));
++		break;
++	case 1:
++		str_copy(it->label, sizeof it->label, TR(NEARBY_RADIUS, "Radius"));
++		sb_u32(&b, nearby_km[nearby_range], 1);
++		sb_str(&b, " km");
++		break;
++	case 2:
++		str_copy(it->label, sizeof it->label, TR(NEARBY_REFRESH, "Refresh"));
++		break;
 +#if CONFIG_MONITOR_SCAN
 +	case 3:
 +		str_copy(it->label, sizeof it->label, TR(NEARBY_SCAN, "Scan nearby (RX only)"));
@@ -178,13 +256,21 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 +#endif
 +	default: {
 +		const nearby_result_t *r = &nearby_results[i - NEARBY_ROWS];
-@@ -7245,6 +7280,9 @@
- 	else if (i == 1) nearby_range = (uint8_t)((nearby_range + 1u) % (sizeof nearby_km / sizeof *nearby_km));
--	else if (i >= 3u) {
--		const radio_view_t *v = ui_view();
--		if (v->state == RS_TX || v->hotspot || v->scan)
--			return;
--		const nearby_result_t *r = &nearby_results[i - 3u];
++		if (!codeplug_channel_name(r->number, it->label))
++			str_copy(it->label, sizeof it->label, "?");
++		sb_u32(&b, r->meters / 1000u, 1);
++		sb_chr(&b, '.');
++		sb_u32(&b, (r->meters % 1000u) / 100u, 1);
++		sb_str(&b, " km");
++		break;
++	}
++	}
++}
++static void nearby_select(uint16_t i, bool hold)
++{
++	(void)hold;
++	if (i == 0) nearby_all = !nearby_all;
++	else if (i == 1) nearby_range = (uint8_t)((nearby_range + 1u) % (sizeof nearby_km / sizeof *nearby_km));
 +#if CONFIG_MONITOR_SCAN
 +	else if (i == 3u) { nearby_scan(); return; }
 +#endif
@@ -193,7 +279,26 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 +		if (v->state == RS_TX || v->hotspot || v->scan)
 +			return;
 +		const nearby_result_t *r = &nearby_results[i - NEARBY_ROWS];
-@@ -7290,3 +7328,48 @@
++		static zone_t z;
++		if (!codeplug_zone(r->zone, &z) || r->pos >= z.count || z.channels[r->pos] != r->number) {
++			nearby_refresh(); ui_dirty(); return;
++		}
++		if (v->vfo) radio_req_vfo(false);
++		if (v->zone_index != r->zone) radio_req_zone(r->zone);
++		radio_req_zone_pos(r->pos);
++		ui_go_home();
++		return;
++	}
++	nearby_refresh();
++	ui_dirty();
++}
++static const ui_scr_def_t nearby_screen = {
++	.name = "nearby-repeaters", .flags = SF_LIST | SF_FIELD, .prefix = TRN(NEARBY_TITLE, "Nearby repeaters"),
++	.hint = TRN(HINT_BACK, "Back"), .body = nearby_body, .count = nearby_count,
++	.item = nearby_item, .select = nearby_select, .enter = nearby_refresh,
++};
++#endif
++
 +#if CONFIG_MONITOR_SCAN
 +static bool mixed_rx_start(void)
 +{
@@ -237,8 +342,8 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 +		ui_toast(TR(MSCAN_START_FAILED, "Sweep couldn't start"));
 +	return true;
 +}
-+#endif
-+
+ #endif
+ 
  // ======================= Tools =======================
  
  // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
