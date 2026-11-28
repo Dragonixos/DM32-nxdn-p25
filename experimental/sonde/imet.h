@@ -83,8 +83,8 @@ static inline bool imet_packet(imet_decoder_t *d, const uint8_t *p, size_t n, ui
             ++v->gps_packets;
         d->gps_crc = crc;
         v->gps_ms = now; v->gps_valid = true;
-        v->lat_e7 = (int32_t)(a * 10000000.0f);
-        v->lon_e7 = (int32_t)(b * 10000000.0f);
+        v->lat_e7 = (int32_t)((double)a * 10000000.0);
+        v->lon_e7 = (int32_t)((double)b * 10000000.0);
         v->altitude_m = (int32_t)imet_u16(p + 10) - 5000;
         v->satellites = p[12]; v->hour = p[t]; v->minute = p[t+1]; v->second = p[t+2];
         v->ascent_valid = false;
