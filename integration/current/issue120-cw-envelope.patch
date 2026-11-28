@@ -409,7 +409,7 @@ index 45179c4..811636f 100644
  	if (sm->view.state != RS_IDLE || sm->ptt || sm->hotspot || sm->standby || sm->power_off_req ||
  	    BENCH_HELD(sm) || radio_listen_band(sm->view.ch.rx_hz) || board.radio->monitor_rx_only == NULL)
  		return false;
-@@ -9702,6 +9710,285 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -9702,6 +9710,287 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
  }
  #endif
  
@@ -492,6 +492,8 @@ index 45179c4..811636f 100644
 +
 +void radio_sm_cw_text(radio_sm_t *sm, const char *text, uint8_t len, uint32_t control)
 +{
++	if (sm->view.cw.rf_tx)
++		return;
 +#if CONFIG_MONITOR_SCAN
 +	if (sm->monitor_session.owns_rx)
 +		return;
@@ -509,7 +511,7 @@ index 45179c4..811636f 100644
 +static void cw_rf_begin(radio_sm_t *sm, const char *text, uint8_t len, uint32_t now_ms)
 +{
 +	static const subtone_t none = { TONE_NONE, 0 };
-+	if (!cw_tool_available(sm) || cw_tool_in_use(sm) || sm->cw_audio_guard ||
++	if (!cw_tool_available(sm) || cw_tool_in_use(sm) || sm->cw_audio_guard || sm->power_off_req ||
 +	    voice_streaming() || beep_morse_busy() || permit_busy() ||
 +	    board.radio->tx_tone == NULL || board.radio->tx_tone_key == NULL ||
 +	    text == NULL || len == 0 || len > MORSE_TEXT_MAX || morse_units(text, len) == 0 ||
@@ -695,7 +697,7 @@ index 45179c4..811636f 100644
  void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  {
  #if CONFIG_MONITOR_SCAN
-@@ -9733,6 +10020,23 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -9733,6 +10022,23 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  	// channel, so it neither gives way to nor cancels anything either
  	bool alert = req->type == RREQ_BEEP || req->type == RREQ_VIBRATE || req->type == RREQ_VOLUME ||
  		     req->type == RREQ_VOLUME_OVERRIDE || req->type == RREQ_VOLUME_HOLD;
@@ -719,7 +721,7 @@ index 45179c4..811636f 100644
  #if CONFIG_TONE_SCAN
  	if (!alert && req->type != RREQ_TONE_SCAN && req->type != RREQ_DMR_FOCUS && req->type != RREQ_SETTINGS &&
  	    sm->view.tone_scan_phase != RADIO_TSCAN_IDLE) {
-@@ -10620,6 +10924,10 @@ static void battery_poll(radio_sm_t *sm, uint32_t now_ms)
+@@ -10620,6 +10926,10 @@ static void battery_poll(radio_sm_t *sm, uint32_t now_ms)
  #if CONFIG_BATTERY_SAVE
  static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
  {
@@ -730,7 +732,7 @@ index 45179c4..811636f 100644
  #if CONFIG_TONE_SCAN
  	if (tone_scan_active(sm))
  		return false;
-@@ -10712,6 +11020,10 @@ static uint8_t close_polls(void)
+@@ -10712,6 +11022,10 @@ static uint8_t close_polls(void)
  #if CONFIG_VOX
  static bool vox_enabled(const radio_sm_t *sm)
  {
@@ -741,7 +743,7 @@ index 45179c4..811636f 100644
  	if (sm->set.vox == RADIO_VOX_OFF || sm->set.vox_level == 0 || sm->view.ch.mode != RADIO_MODE_FM || sm->hotspot ||
  			board.power == NULL || board.power->mic_level == NULL) {
  		return false;
-@@ -10853,7 +11165,10 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
+@@ -10853,7 +11167,10 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
  		return;
  	}
  #if CONFIG_APRS
@@ -753,7 +755,7 @@ index 45179c4..811636f 100644
  #endif
  #if CONFIG_FM && CONFIG_BEEP
  	fm_permit_poll(sm, now_ms);
-@@ -11176,6 +11491,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -11176,6 +11493,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  #if RADIO_SM_CW
  	cw_service(sm, now_ms);
  #endif
