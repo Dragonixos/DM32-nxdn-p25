@@ -388,3 +388,78 @@ diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
 +	SCR_NEARBY_REPEATERS, SCR_APRS_FRAME,
  	SCR_COUNT
  } ui_scr_t;
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -1900,4 +1900,9 @@
+ 	cfg.rmo = ch->tx_hz != 0 && ch->rx_hz != ch->tx_hz && !ch->dmo;
++#if CONFIG_MONITOR_SCAN
++	// A monitor channel is RX only. Probe base-station and direct sync separately.
++	if (ch->vfo_digital & CODEPLUG_MONITOR_PROBE)
++		cfg.rmo = (ch->vfo_digital & 3u) == VFO_VARIANT_FIRST;
++#endif
+ #if CONFIG_SFR
+ 	// A user of a single frequency repeater: the inbound slot and its sync, the copies heard (sfr.md 4)
+ 	sfrConfig_t sc;
+@@ -9420,5 +9420,6 @@
+ static const monitor_probe_t monitor_probes[] = {
+ #if CONFIG_DMR
+-	{ MC_DMR, RADIO_MODE_DMR, 0, 660 },
++	{ MC_DMR, RADIO_MODE_DMR, VFO_VARIANT_FIRST, 660 },
++	{ MC_DMR, RADIO_MODE_DMR, VFO_VARIANT_SECOND, 660 },
+ #endif
+ #if CONFIG_P25
+@@ -9800,7 +9800,18 @@
+ 		if (v->caller.alias[0]) {
+ 			memcpy(out->source, v->caller.alias, sizeof out->source - 1u);
+ 			out->source[sizeof out->source - 1u] = '\0';
++		} else {
++			uint32_t id = v->caller.src;
++			char reversed[10];
++			unsigned n = 0;
++			do {
++				reversed[n++] = (char)('0' + id % 10u);
++				id /= 10u;
++			} while (id && n < sizeof reversed && n < sizeof out->source - 1u);
++			for (unsigned j = 0; j < n; ++j)
++				out->source[j] = reversed[n - 1u - j];
++			out->source[n] = '\0';
+ 		}
+ 		return MC_DMR;
+ 	}
+ #endif
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1610,4 +1610,13 @@
+ 	case QT_TONE: {
++#if CONFIG_NXDN
++		if (view->vfo && view->ch.mode == RADIO_MODE_NXDN) {
++			uint8_t to = (view->nxdn.flags & RADIO_NXDN_9600) ?
++				VFO_VARIANT_FIRST : VFO_VARIANT_SECOND;
++			if (!ui_svc_vfo_mode(RADIO_MODE_NXDN, to))
++				ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
++			break;
++		}
++#endif
+ 		bool same = view->ch.tx_tone.type == view->ch.rx_tone.type &&
+ 			(view->ch.tx_tone.type == TONE_NONE || view->ch.tx_tone.value == view->ch.rx_tone.value);
+ 		ui_st.tone_target = same ? RADIO_TONE_BOTH : RADIO_TONE_TX;
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -4110,4 +4110,14 @@
+ 	case QT_TONE: {
++#if CONFIG_NXDN
++		if (v->vfo && v->ch.mode == RADIO_MODE_NXDN) {
++			sbuf_t lb;
++			sb_init(&lb, label, label_len);
++			sb_chr(&lb, (char)('1' + tile));
++			sb_str(&lb, TR(QUICK_NXDN_RATE, "NXDN rate"));
++			sb_str(&b, v->nxdn.flags & RADIO_NXDN_9600 ? "NXDN96" : "NXDN48");
++			return true;
++		}
++#endif
+ 		if (!CONFIG_SUBTONE)
+ 			return false;
+ 		if (editing && s->tone_target != RADIO_TONE_BOTH) {
