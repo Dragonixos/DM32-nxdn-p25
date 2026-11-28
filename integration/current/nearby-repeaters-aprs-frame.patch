@@ -357,7 +357,7 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
  // ======================= Tools =======================
  
  // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
-@@ -7290,3 +7414,11 @@
+@@ -7290,4 +7414,12 @@
  	case T_CW: ui_push(SCR_MORSE, 0); break;
  #endif
 -	case T_POSITION: ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION); break;
@@ -370,6 +370,7 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 +#endif
 +		ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION);
 +		break;
+ #if CONFIG_RSSI_GRAPH
 @@ -7667,2 +7799,8 @@
  	[SCR_APRS_STATION] = &ui_aprs_station_screen,
 +#if CONFIG_APRS_RX
