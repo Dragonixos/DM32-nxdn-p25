@@ -1,3 +1,27 @@
+diff --git a/boards/dm32/board.mk b/boards/dm32/board.mk
+index 2af08275..577af00b 100644
+--- a/boards/dm32/board.mk
++++ b/boards/dm32/board.mk
+@@ -14,4 +14,7 @@ BOARD_DIRS := boards/dm32 drivers/rf/rfbus drivers/rf/fd6818 drivers/rf/subaudio
+ # 40 KB default) and has 320 rows
+ MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=38400u -DGFX_MAX_ROWS=320u
+ 
++# Call history shares the spare SRAM above the codec tables with voice replay.
++MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"'
++
+ CONFIG_SPLASH_IMAGE ?= y
+diff --git a/boards/dm32/memory.ld b/boards/dm32/memory.ld
+index 82c5cc88..1ba9aee1 100644
+--- a/boards/dm32/memory.ld
++++ b/boards/dm32/memory.ld
+@@ -34,6 +34,7 @@ INCLUDE common.ld
+ SECTIONS
+ {
+ 	.dmr_replay (NOLOAD) : { *(.dmr_replay) } > DMR_REPLAY
++	.ui_recent (NOLOAD) : { *(.ui_recent) } > DMR_REPLAY
+ 	ASSERT(ORIGIN(DMR_REPLAY) >= __codec_tab_hi, "replay RAM overlaps the codec tables")
+ 	ASSERT(ORIGIN(DMR_REPLAY) + LENGTH(DMR_REPLAY) <= 0x18007EF0, "replay RAM overlaps the crash area")
+ }
 diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
 index c918f721..11ebff60 100644
 --- a/core/m17/m17_engine.c
@@ -405,10 +429,21 @@ index 984451eb..080f2719 100644
  msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
  msgid "Mic gain: not in this build"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index b63bb478..fc3e93c5 100644
+index b63bb478..e82d8171 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -374,13 +374,14 @@ static bool recent_tx;
+@@ -364,6 +364,10 @@ static void filter_type(char key)
+ 
+ // --- Recent: every call heard and made, newest first ---
+ 
++// Recent entries are only read after recent_n advances, including on boards with a NOLOAD region.
++#ifdef UI_RECENT_SECTION
++__attribute__((section(UI_RECENT_SECTION)))
++#endif
+ static ui_recent_t recent[UI_RECENT_MAX];
+ static uint8_t recent_n;
+ #if CONFIG_DMR
+@@ -374,13 +378,14 @@ static bool recent_tx;
  uint8_t ui_recent_count(void) { return recent_n; }
  const ui_recent_t *ui_recent_get(uint8_t i) { return i < recent_n ? &recent[i] : NULL; }
  
@@ -425,7 +460,7 @@ index b63bb478..fc3e93c5 100644
  			break;
  	if (i == recent_n && recent_n < UI_RECENT_MAX)
  		recent_n++;
-@@ -422,11 +423,13 @@ static void recent_update(const radio_view_t *v)
+@@ -422,11 +427,13 @@ static void recent_update(const radio_view_t *v)
  {
  	const radio_dmr_view_t *d = &v->dmr;
  	if (d->last_ms != 0 && d->last_ms != recent_seen_ms && d->last.src != 0 && d->last.src != d->own_id) {
@@ -440,7 +475,7 @@ index b63bb478..fc3e93c5 100644
  			r.src = d->last.src;
  			r.dst = d->last.dst;
  			r.group = d->last.group;
-@@ -444,6 +447,7 @@ static void recent_update(const radio_view_t *v)
+@@ -444,6 +451,7 @@ static void recent_update(const radio_view_t *v)
  	if (tx && !recent_tx && d->target_id != 0) {
  		ui_recent_t r;
  		memset(&r, 0, sizeof r);
@@ -448,7 +483,7 @@ index b63bb478..fc3e93c5 100644
  		r.src = d->own_id;
  		r.dst = d->target_id;
  		r.group = !d->target_private;
-@@ -456,6 +460,36 @@ static void recent_update(const radio_view_t *v)
+@@ -456,6 +464,36 @@ static void recent_update(const radio_view_t *v)
  }
  #endif
  
@@ -485,7 +520,7 @@ index b63bb478..fc3e93c5 100644
  bool ui_contact_name(uint32_t id, bool group, char *out)
  {
  	out[0] = 0;
-@@ -551,7 +585,7 @@ static bool caller_target(ui_target_t *t)
+@@ -551,7 +589,7 @@ static bool caller_target(ui_target_t *t)
  	}
  #endif
  	for (uint8_t i = 0; i < recent_n; i++) {
@@ -494,7 +529,7 @@ index b63bb478..fc3e93c5 100644
  			ui_recent_target(&recent[i], t);
  			return true;
  		}
-@@ -2425,7 +2459,7 @@ static void call_back_key(void)
+@@ -2425,7 +2463,7 @@ static void call_back_key(void)
  {
  	for (uint8_t i = 0; i < ui_recent_count(); i++) {
  		const ui_recent_t *r = ui_recent_get(i);
@@ -503,7 +538,7 @@ index b63bb478..fc3e93c5 100644
  			continue;
  		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR) {
  			ui_toast(TR(HOME_WHY_CALL_BACK_DMR_ONLY, "Call back: DMR only"));
-@@ -2924,6 +2958,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+@@ -2924,6 +2962,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
  #if CONFIG_YSF
  	ui_ysf_recent_update(v, now);
  #endif

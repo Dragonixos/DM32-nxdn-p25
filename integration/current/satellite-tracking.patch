@@ -633,7 +633,7 @@ index 5215eb0c..06cdfee8 100644
  bool position_gps_sat(uint8_t i, sky_sat_t *out, bool *used)
  {
 diff --git a/core/position/position.h b/core/position/position.h
-index 7495d47b..f731ad37 100644
+index 7495d47b..5aaf7848 100644
 --- a/core/position/position.h
 +++ b/core/position/position.h
 @@ -68,6 +68,12 @@ void position_nmea(const char *s, size_t n, bool gps, uint32_t now_ms);
@@ -649,7 +649,7 @@ index 7495d47b..f731ad37 100644
  // The same for a DMR report (LRRP), with the ambiguity setting applied; err_m the error estimate in meters, the blur
  // included
  uint8_t position_report(position_fix_t *out, uint32_t *err_m, uint32_t now_ms);
-@@ -80,6 +86,12 @@ bool position_now(int32_t *lat, int32_t *lon, uint32_t *err_m, bool *dmr_gps, ui
+@@ -80,6 +86,10 @@ bool position_now(int32_t *lat, int32_t *lon, uint32_t *err_m, bool *dmr_gps, ui
  #if CONFIG_GPS
  // Settings > Location > GPS: off drops the board GPS fix and ignores its sentences, so the position falls back at once
  void position_gps_enable(bool on);
@@ -657,8 +657,6 @@ index 7495d47b..f731ad37 100644
 +// Copy the current fresh board GPS fix into the fixed-position settings for later Auto fallback
 +bool position_save_gps(uint32_t now_ms);
 +#endif
-+// Settings > Location > GPS as last applied, by whichever path (the menu, the debug link, start-up)
-+bool position_gps_enabled(void);
  // The board GPS as it is now, for the Position screen: false when it is off or has sent nothing for a minute
  typedef struct {
  	bool fix;		// a position under a minute old
@@ -7686,7 +7684,7 @@ index 00000000..ef01aa80
 +#endif
 \ No newline at end of file
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 2c9c7c8f..f4bff1b1 100644
+index 2c9c7c8f..bb791175 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -16,6 +16,9 @@
@@ -7699,7 +7697,7 @@ index 2c9c7c8f..f4bff1b1 100644
  #if CONFIG_P25
  #include "p25/p25_codeplug.h"
  #endif
-@@ -275,6 +278,33 @@ typedef struct {
+@@ -275,6 +278,30 @@ typedef struct {
  	uint32_t utc_date;	// GPS RMC ddmmyy, 0 unknown
  } ui_position_t;
  bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off)
@@ -7727,17 +7725,14 @@ index 2c9c7c8f..f4bff1b1 100644
 +bool ui_svc_satellite_replace(uint8_t index, const satellite_tle_lines_t *lines);
 +bool ui_svc_satellite_update_busy(void);
 +#endif
-+// The radio's GPS for the status strip: none, or one with Settings > Location > GPS off or on, however it was set
-+enum { UI_GPS_POWER_NONE, UI_GPS_POWER_OFF, UI_GPS_POWER_ON };
-+uint8_t ui_svc_gps_power(void);
  // One satellite for the GPS screen's sky plot and signal bars
  enum { UI_GNSS_GPS, UI_GNSS_GLONASS, UI_GNSS_GALILEO, UI_GNSS_BEIDOU, UI_GNSS_QZSS, UI_GNSS_COUNT };
  typedef struct {
 diff --git a/core/ui/ui_svc_position.c b/core/ui/ui_svc_position.c
-index db388f22..495968fb 100644
+index db388f22..b1b507cb 100644
 --- a/core/ui/ui_svc_position.c
 +++ b/core/ui/ui_svc_position.c
-@@ -32,6 +32,18 @@ bool ui_svc_position(ui_position_t *out)
+@@ -32,6 +32,12 @@ bool ui_svc_position(ui_position_t *out)
  	return true;
  }
  
@@ -7747,17 +7742,11 @@ index db388f22..495968fb 100644
 +	return board_has_gps() && position_save_gps(hal_millis());
 +}
 +#endif
-+// The status strip's GPS icon: what the position service was last told, so a change from the debug link counts too
-+uint8_t ui_svc_gps_power(void)
-+{
-+	return !board_has_gps() ? UI_GPS_POWER_NONE : position_gps_enabled() ? UI_GPS_POWER_ON : UI_GPS_POWER_OFF;
-+}
-+
  #if CONFIG_GPS_SKY
  bool ui_svc_gps_sat(uint8_t i, ui_gps_sat_t *out)
  {
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 83638235..80987f67 100644
+index 83638235..6a764c71 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
 @@ -7,6 +7,7 @@
@@ -7768,7 +7757,7 @@ index 83638235..80987f67 100644
  
  #define WEAK __attribute__((weak))
  
-@@ -109,6 +110,84 @@ WEAK bool ui_svc_call_alert(uint32_t id) { (void)id; return false; }
+@@ -109,6 +110,83 @@ WEAK bool ui_svc_call_alert(uint32_t id) { (void)id; return false; }
  WEAK uint8_t ui_svc_ars_state(void) { return UI_ARS_OFF; }
  
  WEAK bool ui_svc_position(ui_position_t *out) { (void)out; return false; }
@@ -7849,7 +7838,6 @@ index 83638235..80987f67 100644
 +}
 +WEAK bool ui_svc_satellite_update_busy(void) { return false; }
 +#endif
-+WEAK uint8_t ui_svc_gps_power(void) { return UI_GPS_POWER_NONE; }
  WEAK bool ui_svc_gps_sat(uint8_t i, ui_gps_sat_t *out) { (void)i; (void)out; return false; }
  WEAK bool ui_svc_emergency(bool on) { (void)on; return false; }
  WEAK void ui_svc_emergency_dismiss(void) { }
