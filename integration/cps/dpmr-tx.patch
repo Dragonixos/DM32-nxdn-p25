@@ -1,0 +1,33 @@
+diff --git a/static/js/codeplug/csv.js b/static/js/codeplug/csv.js
+index feacdb6..bf2ce1b 100644
+--- a/static/js/codeplug/csv.js
++++ b/static/js/codeplug/csv.js
+@@ -538,11 +538,12 @@ export const TABLES = {
+ 			ref("APRS", "aprs", "aprs", ["APRS Configuration"]),
+ 			c("DMR ID", "dmrId", asId, (r) => r.dmrId || "", ["Channel DMR ID"]),
+ 			{ header: "RX Only", key: "rxOnly", aliases: ["Forbid TX"],
+-				get: (r) => yesNo(r.kind === SCRAMBLER_KIND || ([1, YSF_KIND, M17_KIND, DSTAR_KIND].includes(r.kind) ? !r.tagTx : r.rxOnly)),
++				get: (r) => yesNo(r.kind === SCRAMBLER_KIND || ([1, YSF_KIND, M17_KIND, DSTAR_KIND, 10].includes(r.kind) ? !r.tagTx : r.rxOnly)),
+ 				set: (r, s) => {
+ 					if ([1, YSF_KIND, M17_KIND, SCRAMBLER_KIND, DSTAR_KIND].includes(r.kind) && !s.trim()) return;
+-					const rxOnly = r.kind === 10 || asBool(s);
+-					if ([1, YSF_KIND, M17_KIND, SCRAMBLER_KIND, DSTAR_KIND].includes(r.kind)) r.tagTx = !rxOnly;
++					const rxOnly = asBool(s);
++					// dPMR (10): its tag's transmit allowed, as the other modes with a tag of their own
++					if ([1, YSF_KIND, M17_KIND, SCRAMBLER_KIND, DSTAR_KIND, 10].includes(r.kind)) r.tagTx = !rxOnly;
+ 					else r.rxOnly = rxOnly;
+ 				} },
+ 			{ header: "NXDN Scrambler Key ID", key: "scramblerKeyId", aliases: [],
+diff --git a/static/js/codeplug/modes.js b/static/js/codeplug/modes.js
+index 9133c78..1466846 100644
+--- a/static/js/codeplug/modes.js
++++ b/static/js/codeplug/modes.js
+@@ -24,7 +24,7 @@ export const KINDS = [
+ 	{ id: 3, token: "P25_TRUNK", short: "P25T", feature: "P25_TRUNK", module: p25TrunkKind },
+ 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnKind },
+ 	{ id: 5, token: "AM", short: "AM", feature: "AM_RX", module: amKind },
+-	{ id: 10, token: "DPMR", short: "dPMR", feature: "DPMR", module: { ...amKind, id: 10, feature: "DPMR" } },
++	{ id: 10, token: "DPMR", short: "dPMR", feature: "DPMR", module: { ...amKind, id: 10, feature: "DPMR", defaultTx: true } },	// Mode 1 voice: transmit as its RX Only says
+ 	{ id: 6, token: "YSF", short: "YSF", feature: "YSF", module: ysfKind },
+ 	{ id: 7, token: "M17", short: "M17", feature: "M17", module: m17Kind },
+ 	{ id: 8, token: "NXDN_SCRAMBLER", short: "NXDN-S", feature: "NXDN_SCRAMBLER", module: nxdnScramblerKind },
