@@ -354,6 +354,10 @@ def prepare(tree, dstar=False):
 	# Optional D-STAR microphone tone, preserving the existing sound at Normal.
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tx-eq.patch', cwd=tree)
+	# dPMR Mode 1 voice transmit on dPMR memories (ETSI TS 102 658), and the CPS lets them transmit
+	run('git', 'apply', '--binary', PATCH_DIR / 'dpmr-tx.patch', cwd=tree)
+	# Its CSV RX Only column; the lines around it differ with and without D-STAR
+	run('git', 'apply', '--binary', '-C0', '--unidiff-zero', PATCH_DIR / 'dpmr-tx-cps-csv.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

@@ -25,7 +25,7 @@ los cambios de esta rama en [`integration/current/base.patch`](integration/curre
 | DMR | Tier II convencional y Tier III troncal con RX y TX |
 | P25 | Fase 1 convencional y troncal con RX y TX |
 | NXDN48 | 4 800 bit/s, canal de 6.25 kHz, convencional y troncal Type-C |
-| dPMR | Recepción de voz convencional AMBE+2 de 6.25 kHz en memorias. Experimental, requiere una variante con NXDN |
+| dPMR | Voz convencional AMBE+2 de 6.25 kHz (Modo 1, ETSI TS 102 658) en memorias: recepción, y transmisión a todos (ID F833A6) con el ID DMR de la radio. Experimental, requiere una variante con NXDN; TX aún no probada contra otros equipos dPMR / Mode 1 dPMR voice in memories: receive, and transmit to all with the radio's DMR ID. Experimental; TX not yet checked against other dPMR equipment |
 | NXDN96 | 9 600 bit/s, canal de 12.5 kHz, convencional y troncal Type-C |
 | M17 | Voz con Codec 2, selección de CAN y destino. Experimental |
 | YSF | System Fusion V/D-1, DN y VW |

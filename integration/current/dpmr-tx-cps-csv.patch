@@ -1,0 +1,9 @@
+diff --git a/site/static/js/codeplug/csv.js b/site/static/js/codeplug/csv.js
+--- a/site/static/js/codeplug/csv.js
++++ b/site/static/js/codeplug/csv.js
+@@ -223 +223 @@ const setRxOnly = (r, s) => {
+-		r.rxOnly = true;
++		r.tagTx = !v;	// dPMR: its tag's transmit allowed, as NXDN's
+@@ -461 +461 @@ export const TABLES = {
+-			{ header: "RX Only", aliases: [], key: "rxOnly", get: rxOnlyText, set: setRxOnly },
++			{ header: "RX Only", aliases: [], key: "rxOnly", get: (r) => (r.kind === 10 ? yesNo(!r.tagTx) : rxOnlyText(r)), set: setRxOnly },
